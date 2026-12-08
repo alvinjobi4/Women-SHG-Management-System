@@ -1,0 +1,15 @@
+{
+  "expo": {
+    "name": "Women SHG Member",
+    "slug": "women-shg-member",
+    "version": "1.0.0",
+    "orientation": "default",
+    "userInterfaceStyle": "light",
+    "android": { "package": "org.womenshg.member", "allowBackup": false },
+    "ios": { "bundleIdentifier": "org.womenshg.member", "supportsTablet": true },
+    "plugins": [
+      "expo-secure-store",
+      ["expo-image-picker", { "photosPermission": "Select a payment receipt to submit to your group.", "cameraPermission": false, "microphonePermission": false }]
+    ]
+  }
+}

@@ -1,0 +1,208 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(uuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         String   @default("ADMIN")
+  memberId     String?  @unique
+  member       Member?  @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  enabled      Boolean  @default(true)
+  tokenVersion Int      @default(0)
+  notifications Notification[]
+  createdAt    DateTime @default(now())
+}
+
+model Group {
+  id                  String        @id @default(uuid())
+  groupCode           String        @unique
+  name                String
+  formationDate       DateTime
+  monthlyContribution Int
+  bankReference       String
+  description         String?
+  status              String        @default("Active")
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+  members             Member[]
+  savings             Savings[]
+  loans               Loan[]
+  repayments          Repayment[]
+  transactions        Transaction[]
+  requests            FinancialRequest[]
+}
+
+model Member {
+  id                  String        @id @default(uuid())
+  memberCode          String        @unique
+  groupId             String
+  name                String
+  phone               String
+  address             String
+  joinDate            DateTime
+  monthlyContribution Int
+  status              String        @default("Active")
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+  group               Group         @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  savings             Savings[]
+  loans               Loan[]
+  repayments          Repayment[]
+  transactions        Transaction[]
+  account             User?
+  requests            FinancialRequest[]
+}
+
+model Savings {
+  id          String   @id @default(uuid())
+  memberId    String
+  groupId     String
+  month       Int
+  year        Int
+  amount      Int
+  paymentDate DateTime @default(now())
+  status      String   @default("Paid")
+  createdAt   DateTime @default(now())
+  member      Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  group       Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@unique([memberId, month, year])
+  @@index([groupId, year, month])
+}
+
+model Loan {
+  id                String      @id @default(uuid())
+  loanCode          String      @unique
+  memberId          String
+  groupId           String
+  principalAmount   Int
+  interestRate      Float       @default(1.0)
+  interestAmount    Int
+  totalPayable      Int
+  amountRepaid      Int         @default(0)
+  outstandingAmount Int
+  loanDate          DateTime    @default(now())
+  purpose           String
+  repaymentDuration Int // duration in months
+  status            String      @default("Active") // Active, Partially Paid, Fully Paid, Overdue
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+  member            Member      @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  group             Group       @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  repayments        Repayment[]
+  repaymentRequests FinancialRequest[]
+}
+
+model Repayment {
+  id            String   @id @default(uuid())
+  repaymentCode String   @unique
+  loanId        String
+  memberId      String
+  groupId       String
+  amount        Int
+  paymentDate   DateTime @default(now())
+  createdAt     DateTime @default(now())
+  loan          Loan     @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  member        Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  group         Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+}
+
+model Transaction {
+  id              String   @id @default(uuid())
+  transactionCode String   @unique
+  memberId        String?
+  groupId         String
+  type            String // Savings, Loan Disbursement, Loan Repayment, Interest
+  amount          Int
+  referenceId     String?
+  date            DateTime @default(now())
+  status          String   @default("Completed")
+  createdAt       DateTime @default(now())
+  member          Member?  @relation(fields: [memberId], references: [id], onDelete: SetNull)
+  group           Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@index([groupId, date])
+  @@index([type])
+  @@index([memberId, date])
+}
+
+model Setting {
+  id                  String   @id @default("global-settings")
+  ngoName             String   @default("Women Empowerment Community Initiative")
+  address             String   @default("Christ University Extension Center, Hosur Road, Bengaluru, Karnataka 560029")
+  phone               String   @default("+91 80 4012 9100")
+  email               String   @default("contact@womenshg.org")
+  defaultInterestRate Float    @default(1.0)
+  maxLoanAmount       Int      @default(5000000)
+  updatedAt           DateTime @updatedAt
+}
+
+model FinancialRequest {
+  id                String   @id @default(uuid())
+  memberId          String
+  groupId           String
+  clientId          String
+  payloadHash       String
+  kind              String
+  status            String   @default("PENDING")
+  amountPaise       Int
+  month             Int?
+  year              Int?
+  paymentDate       DateTime?
+  purpose           String?
+  durationMonths    Int?
+  loanId            String?
+  interestRate      Float?
+  interestPaise     Int?
+  receipt           Bytes?
+  receiptMime       String?
+  receiptKey        String?  @unique
+  paymentReference  String?
+  paymentReferenceKey String? @unique
+  savingsPeriodKey  String?  @unique
+  receiptVerifiedAt DateTime?
+  rejectionReason   String?
+  postedRecordId    String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  member            Member   @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  group             Group    @relation(fields: [groupId], references: [id], onDelete: Restrict)
+  loan              Loan?    @relation(fields: [loanId], references: [id], onDelete: Restrict)
+
+  @@unique([memberId, clientId])
+  @@index([status, createdAt])
+  @@index([memberId, createdAt])
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  requestId String
+  kind      String
+  event     String
+  readAt    DateTime?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  actorId   String
+  actorName String
+  action    String
+  targetId  String
+  detail    String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}

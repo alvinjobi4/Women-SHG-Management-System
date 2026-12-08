@@ -1,0 +1,2 @@
+# Preserve the exact bytes of applied Prisma migrations.
+backend/prisma/migrations/**/migration.sql -text
